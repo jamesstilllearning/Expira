@@ -98,8 +98,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
           // Compute all statistics
           final stats = _computeStats(items, thresholds);
-          final recentlyAdded = _getRecentlyAdded(items);
-          final expiringSoon = _getExpiringSoon(items, thresholds);
           final categoryStats = _getCategoryStats(items);
           final consumptionRecordsAsync = ref.watch(consumptionRecordsStreamProvider);
 
@@ -128,58 +126,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xl),
 
-                    // Product Summary - Recently Added & Expiring Soon
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SectionHeader(title: 'Recently Added'),
-                              const SizedBox(height: AppSpacing.md),
-                              _RecentlyAddedList(
-                                items: recentlyAdded,
-                                onMarkUsed: (id) => _markItemUsed(context, ref, id),
-                                onViewDetail: (item) => _openItemDetail(context, item),
-                                onViewAll: widget.onOpenInventory ??
-                                    () => context.go('/inventory'),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.lg),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SectionHeader(title: 'Expiring Soon'),
-                              const SizedBox(height: AppSpacing.md),
-                              _ExpiringSoonList(
-                                items: expiringSoon,
-                                onMarkUsed: (id) => _markItemUsed(context, ref, id),
-                                onViewDetail: (item) => _openItemDetail(context, item),
-                                onViewAll: widget.onOpenInventory ??
-                                    () => context.go('/inventory'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-
-                    // Category Breakdown
-                    if (categoryStats.isNotEmpty) ...[
-                      const SectionHeader(title: 'Categories'),
-                      const SizedBox(height: AppSpacing.md),
-                      _CategoryBreakdown(
-                        categoryStats: categoryStats,
-                        totalItems: stats.totalItems,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
-
                     // Inventory Health Card
                     SectionHeader(
                       title: 'Inventory Health',
@@ -198,6 +144,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       safe: stats.safeItems,
                     ),
                     const SizedBox(height: AppSpacing.xl),
+
+                    // Category Breakdown
+                    if (categoryStats.isNotEmpty) ...[
+                      const SectionHeader(title: 'Categories'),
+                      const SizedBox(height: AppSpacing.md),
+                      _CategoryBreakdown(
+                        categoryStats: categoryStats,
+                        totalItems: stats.totalItems,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                    ],
 
                     // Impact Panel
                     const SectionHeader(title: 'Your Impact'),
@@ -313,24 +270,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (days <= thresholds.expiringDays) return const ExpiryStatus.expiring();
     if (days <= thresholds.soonDays) return const ExpiryStatus.soon();
     return const ExpiryStatus.safe();
-  }
-
-  List<FoodItem> _getRecentlyAdded(List<FoodItem> items) {
-    final sorted = List<FoodItem>.from(items)
-      ..sort((a, b) => b.id.compareTo(a.id)); // Sort by ID (timestamp-based)
-    return sorted.take(5).toList();
-  }
-
-  List<FoodItem> _getExpiringSoon(
-    List<FoodItem> items,
-    ExpiryThresholds thresholds,
-  ) {
-    final expiring = items.where((item) {
-      final status = _classifyItem(item, thresholds);
-      return status == const ExpiryStatus.expiring() || status == const ExpiryStatus.soon();
-    }).toList();
-    expiring.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
-    return expiring.take(5).toList();
   }
 
   Map<String, int> _getCategoryStats(List<FoodItem> items) {
@@ -690,254 +629,6 @@ class _DaysRingState extends State<_DaysRing>
         );
       },
     );
-  }
-}
-
-/// Recently added products list
-class _RecentlyAddedList extends StatelessWidget {
-  const _RecentlyAddedList({
-    required this.items,
-    required this.onMarkUsed,
-    required this.onViewDetail,
-    required this.onViewAll,
-  });
-
-  final List<FoodItem> items;
-  final Function(String) onMarkUsed;
-  final Function(FoodItem) onViewDetail;
-  final VoidCallback onViewAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (items.isEmpty) {
-      return AppCard(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Center(
-          child: Text(
-            'No items added yet',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            _MiniItemTile(
-              item: items[i],
-              onMarkUsed: onMarkUsed,
-              onViewDetail: onViewDetail,
-              showDivider: i < items.length - 1,
-            ),
-          ],
-          TextButton(
-            onPressed: onViewAll,
-            child: const Text('View all'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Expiring soon products list
-class _ExpiringSoonList extends StatelessWidget {
-  const _ExpiringSoonList({
-    required this.items,
-    required this.onMarkUsed,
-    required this.onViewDetail,
-    required this.onViewAll,
-  });
-
-  final List<FoodItem> items;
-  final Function(String) onMarkUsed;
-  final Function(FoodItem) onViewDetail;
-  final VoidCallback onViewAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    if (items.isEmpty) {
-      return AppCard(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.check_circle_outline,
-                size: 32,
-                color: AppColors.safeFor(theme.brightness),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Nothing expiring soon!',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            _MiniItemTile(
-              item: items[i],
-              onMarkUsed: onMarkUsed,
-              onViewDetail: onViewDetail,
-              showDivider: i < items.length - 1,
-            ),
-          ],
-          TextButton(
-            onPressed: onViewAll,
-            child: const Text('View all'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Mini item tile for lists
-class _MiniItemTile extends StatelessWidget {
-  const _MiniItemTile({
-    required this.item,
-    required this.onMarkUsed,
-    required this.onViewDetail,
-    this.showDivider = true,
-  });
-
-  final FoodItem item;
-  final Function(String) onMarkUsed;
-  final Function(FoodItem) onViewDetail;
-  final bool showDivider;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final status = item.status;
-    final statusColor = _statusColor(status, theme.brightness);
-
-    return InkWell(
-      onTap: () => onViewDetail(item),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.control),
-                  ),
-                  child: Icon(
-                    _locationIcon(item.location),
-                    color: statusColor,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '${item.quantity} ${item.quantity == 1 ? 'item' : 'items'} • ${item.category}',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                      ),
-                      child: Text(
-                        status.label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      app_date_utils.describeDaysLeft(item.daysLeft),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            if (showDivider)
-              Divider(
-                height: AppSpacing.md,
-                color: theme.colorScheme.outlineVariant,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _statusColor(ExpiryStatus status, Brightness brightness) {
-    return switch (status) {
-      Expired() => AppColors.expiring,
-      Expiring() => AppColors.expiring,
-      Soon() => AppColors.soon,
-      Safe() => AppColors.safe,
-    };
-  }
-
-  IconData _locationIcon(StorageLocation location) {
-    return switch (location) {
-      Fridge() => Icons.kitchen_outlined,
-      Freezer() => Icons.ac_unit,
-      Pantry() => Icons.shelves,
-      Bathroom() => Icons.bathtub_outlined,
-      BeautyProducts() => Icons.spa_outlined,
-      Other() => Icons.inventory_2_outlined,
-      _ => Icons.inventory_2_outlined,
-    };
   }
 }
 
