@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:expira/data/datasources/local/outbox_local_data_source.dart';
 import 'package:expira/data/repositories/outbox_repository_local_impl.dart';
@@ -115,8 +114,8 @@ void main() {
 
     test('enqueue adds entry to outbox', () async {
       final entry = OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_1',
         payload: '{"id": "item_1", "name": "Milk"}',
         expectedVersion: 1,
@@ -129,15 +128,15 @@ void main() {
       final savedEntry = result.getOrThrow();
       expect(savedEntry.id, greaterThan(0));
       expect(savedEntry.entityId, 'item_1');
-      expect(savedEntry.status, OutboxStatus.pending());
+      expect(savedEntry.status, const OutboxStatus.pending());
     });
 
     test('claimNextBatch returns pending entries and marks them processing', () async {
       // Add multiple entries
       for (int i = 0; i < 5; i++) {
         await dataSource.enqueue(OutboxEntry(
-          operation: OutboxOperation.create(),
-          entityType: OutboxEntityType.item(),
+          operation: const OutboxOperation.create(),
+          entityType: const OutboxEntityType.item(),
           entityId: 'item_$i',
           payload: '{"id": "item_$i"}',
           expectedVersion: 1,
@@ -152,7 +151,7 @@ void main() {
       final batch = result.getOrThrow();
       expect(batch.length, 3);
       for (final entry in batch) {
-        expect(entry.status, OutboxStatus.processing());
+        expect(entry.status, const OutboxStatus.processing());
       }
 
       // Claim remaining
@@ -168,8 +167,8 @@ void main() {
 
     test('markSynced updates status to synced', () async {
       final enqueueResult = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_1',
         payload: '{}',
         expectedVersion: 1,
@@ -182,13 +181,13 @@ void main() {
       expect(markResult.isSuccess, isTrue);
 
       final getResult = await dataSource.getById(id);
-      expect(getResult.getOrThrow()!.status, OutboxStatus.synced());
+      expect(getResult.getOrThrow()!.status, const OutboxStatus.synced());
     });
 
     test('markFailed updates status to failed and increments retry count', () async {
       final enqueueResult = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_1',
         payload: '{}',
         expectedVersion: 1,
@@ -202,15 +201,15 @@ void main() {
 
       final getResult = await dataSource.getById(id);
       final entry = getResult.getOrThrow()!;
-      expect(entry.status, OutboxStatus.failed());
+      expect(entry.status, const OutboxStatus.failed());
       expect(entry.lastError, 'Network error');
       expect(entry.retryCount, 1);
     });
 
     test('retry resets status to pending', () async {
       final enqueueResult = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_1',
         payload: '{}',
         expectedVersion: 1,
@@ -225,22 +224,22 @@ void main() {
 
       final getResult = await dataSource.getById(id);
       final entry = getResult.getOrThrow()!;
-      expect(entry.status, OutboxStatus.pending());
+      expect(entry.status, const OutboxStatus.pending());
       expect(entry.lastError, '');
     });
 
     test('getPendingEntries returns only pending entries', () async {
       await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_1',
         payload: '{}',
         expectedVersion: 1,
         createdAt: DateTime.now().toUtc(),
       ));
       await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.update(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.update(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_2',
         payload: '{}',
         expectedVersion: 2,
@@ -249,8 +248,8 @@ void main() {
 
       // Mark one as synced
       final enqueueResult = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.delete(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.delete(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'item_3',
         payload: '{}',
         expectedVersion: 1,
@@ -263,15 +262,15 @@ void main() {
       final pending = result.getOrThrow();
       expect(pending.length, 2);
       for (final entry in pending) {
-        expect(entry.status, OutboxStatus.pending());
+        expect(entry.status, const OutboxStatus.pending());
       }
     });
 
     test('cleanupSyncedEntries removes old synced entries', () async {
       // Add old synced entry
       final oldEntry = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'old_item',
         payload: '{}',
         expectedVersion: 1,
@@ -281,8 +280,8 @@ void main() {
 
       // Add recent synced entry
       final recentEntry = await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'recent_item',
         payload: '{}',
         expectedVersion: 1,
@@ -292,8 +291,8 @@ void main() {
 
       // Add pending entry (should not be cleaned up)
       await dataSource.enqueue(OutboxEntry(
-        operation: OutboxOperation.create(),
-        entityType: OutboxEntityType.item(),
+        operation: const OutboxOperation.create(),
+        entityType: const OutboxEntityType.item(),
         entityId: 'pending_item',
         payload: '{}',
         expectedVersion: 1,
@@ -312,7 +311,7 @@ void main() {
       // Verify recent entry still exists
       final recentGet = await dataSource.getById(recentEntry.getOrThrow().id);
       expect(recentGet.getOrThrow(), isNotNull);
-      expect(recentGet.getOrThrow()!.status, OutboxStatus.synced());
+      expect(recentGet.getOrThrow()!.status, const OutboxStatus.synced());
 
       // Verify pending entry still exists
       final pendingEntries = await dataSource.getPendingEntries();
@@ -321,8 +320,8 @@ void main() {
 
     test('repository delegates to data source', () async {
       final entry = OutboxEntry(
-        operation: OutboxOperation.markUsed(),
-        entityType: OutboxEntityType.consumption(),
+        operation: const OutboxOperation.markUsed(),
+        entityType: const OutboxEntityType.consumption(),
         entityId: 'rec_1',
         payload: '{}',
         expectedVersion: 1,
@@ -334,8 +333,8 @@ void main() {
 
       final claimResult = await repository.claimNextBatch(limit: 10);
       expect(claimResult.getOrThrow().length, 1);
-      expect(claimResult.getOrThrow().first.operation, OutboxOperation.markUsed());
-      expect(claimResult.getOrThrow().first.entityType, OutboxEntityType.consumption());
+      expect(claimResult.getOrThrow().first.operation, const OutboxOperation.markUsed());
+      expect(claimResult.getOrThrow().first.entityType, const OutboxEntityType.consumption());
     });
   });
 }

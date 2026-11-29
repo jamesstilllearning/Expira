@@ -2,12 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/constants/app_constants.dart';
+import '../core/errors/failure.dart';
 import '../core/utils/date_utils.dart' as app_date_utils;
-import '../core/utils/string_utils.dart';
+import '../controllers/inventory_controller.dart';
+import '../domain/models/app_settings.dart';
+import '../domain/models/consumption_record.dart';
 import '../domain/models/expiry_status.dart';
 import '../domain/models/food_item.dart';
-import '../domain/models/impact_stats.dart';
+import '../domain/models/storage_location.dart';
+import '../models/food_item.dart' as legacy_food_item;
+import '../models/storage_location.dart' as legacy_storage_location;
+import '../models/impact_stats.dart';
+import '../services/item_storage.dart';
 import '../presentation/providers/state_providers.dart';
 import '../presentation/providers/usecase_providers.dart';
 import '../theme/app_colors.dart';
@@ -16,21 +22,54 @@ import '../widgets/app_loading_indicator.dart';
 import '../widgets/app_card.dart';
 import '../widgets/impact_panel.dart';
 import '../widgets/daily_companion.dart';
-import '../widgets/empty_state.dart'
-    hide EmptyState; // Use our local _EmptyState instead
 import '../widgets/sky_backdrop.dart';
 import '../widgets/inventory_health_card.dart';
-import '../widgets/item_card.dart';
 import '../widgets/section_header.dart';
 import 'item_form_screen.dart';
 import 'item_detail_screen.dart';
 
 /// Home screen using Riverpod for state management and go_router for navigation.
-class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({
+    super.key,
+    this.controller,
+    this.onOpenInventory,
+    this.onOpenSettings,
+    this.onScanBarcode,
+    this.onOpenCalendar,
+    this.onOpenNotifications,
+  });
+
+  final InventoryController? controller;
+  final VoidCallback? onOpenInventory;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onScanBarcode;
+  final VoidCallback? onOpenCalendar;
+  final VoidCallback? onOpenNotifications;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  late final InventoryController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.controller ?? InventoryController(ItemStorage());
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Watch the food items stream from the repository
     final itemsAsync = ref.watch(foodItemsStreamProvider);
     final settingsAsync = ref.watch(appSettingsStreamProvider);
@@ -46,10 +85,10 @@ class HomeScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(foodItemsStreamProvider),
         ),
         data: (result) {
-          final items = result.getOrElse(() => <FoodItem>[]);
+          final items = result.getOrElse(<FoodItem>[]);
           // Get settings for thresholds
           final thresholds = settingsAsync.whenOrNull(
-                data: (s) => s.getOrElse(() => const AppSettings()).thresholds,
+                data: (s) => s.getOrElse(const AppSettings()).thresholds,
               ) ??
               ExpiryThresholds.strict;
 
@@ -69,6 +108,7 @@ class HomeScreen extends ConsumerWidget {
             children: [
               _SkyHeader(
                 dailyMessage: app_date_utils.dailyMessageFor(DateTime.now()),
+                onOpenSettings: widget.onOpenSettings,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -83,7 +123,7 @@ class HomeScreen extends ConsumerWidget {
                     // Hero Card - Most urgent item
                     _HeroCard(
                       item: prioritized.isEmpty ? null : prioritized.first,
-                      onMarkUsed: (id) => _markItemUsed(ref, id),
+                      onMarkUsed: (id) => _markItemUsed(context, ref, id),
                       onViewDetail: (item) => _openItemDetail(context, item),
                     ),
                     const SizedBox(height: AppSpacing.xl),
@@ -100,9 +140,10 @@ class HomeScreen extends ConsumerWidget {
                               const SizedBox(height: AppSpacing.md),
                               _RecentlyAddedList(
                                 items: recentlyAdded,
-                                onMarkUsed: (id) => _markItemUsed(ref, id),
+                                onMarkUsed: (id) => _markItemUsed(context, ref, id),
                                 onViewDetail: (item) => _openItemDetail(context, item),
-                                onViewAll: () => context.go('/inventory'),
+                                onViewAll: widget.onOpenInventory ??
+                                    () => context.go('/inventory'),
                               ),
                             ],
                           ),
@@ -116,9 +157,10 @@ class HomeScreen extends ConsumerWidget {
                               const SizedBox(height: AppSpacing.md),
                               _ExpiringSoonList(
                                 items: expiringSoon,
-                                onMarkUsed: (id) => _markItemUsed(ref, id),
+                                onMarkUsed: (id) => _markItemUsed(context, ref, id),
                                 onViewDetail: (item) => _openItemDetail(context, item),
-                                onViewAll: () => context.go('/inventory'),
+                                onViewAll: widget.onOpenInventory ??
+                                    () => context.go('/inventory'),
                               ),
                             ],
                           ),
@@ -142,13 +184,15 @@ class HomeScreen extends ConsumerWidget {
                     SectionHeader(
                       title: 'Inventory Health',
                       action: TextButton(
-                        onPressed: () => context.go('/inventory'),
+                        onPressed: widget.onOpenInventory ??
+                            () => context.go('/inventory'),
                         child: const Text('View all'),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     InventoryHealthCard(
-                      onTap: () => context.go('/inventory'),
+                      onTap: widget.onOpenInventory ??
+                          () => context.go('/inventory'),
                       expiring: stats.expiredItems + stats.expiringSoonItems,
                       soon: stats.expiringSoonItems,
                       safe: stats.safeItems,
@@ -162,7 +206,9 @@ class HomeScreen extends ConsumerWidget {
                       loading: () => const SizedBox.shrink(),
                       error: (_, __) => const SizedBox.shrink(),
                       data: (records) => ImpactPanel(
-                        stats: ImpactStats.fromRecords(records),
+                        stats: ImpactStats.fromRecords(
+                          records.getOrElse(<ConsumptionRecord>[]),
+                        ),
                       ),
                     ),
                   ],
@@ -173,7 +219,7 @@ class HomeScreen extends ConsumerWidget {
         },
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => ItemFormScreen.open(context),
+        onPressed: () => ItemFormScreen.open(context, _controller),
         tooltip: 'Add item',
         child: const Icon(Icons.add),
       ),
@@ -181,6 +227,54 @@ class HomeScreen extends ConsumerWidget {
   }
 
   // Helper methods
+  Future<void> _markItemUsed(BuildContext context, WidgetRef ref, String id) async {
+    final result = await ref.read(markFoodItemUsedUseCaseProvider)(id, usedBy: '');
+    if (result is FailureResult<void> && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to mark item as used: ${result.failure.userMessage}')),
+      );
+    }
+  }
+
+  void _openItemDetail(BuildContext context, FoodItem item) {
+    ItemDetailScreen.open(
+      context,
+      _controller,
+      _toLegacyFoodItem(item),
+    );
+  }
+
+  legacy_food_item.FoodItem _toLegacyFoodItem(FoodItem item) {
+    return legacy_food_item.FoodItem(
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      expiryDate: item.expiryDate,
+      quantity: item.quantity,
+      barcode: item.barcode,
+      location: _toLegacyLocation(item.location),
+      productId: item.productId,
+      brand: item.brand,
+      purchaseDate: item.purchaseDate,
+      imageUrl: item.imageUrl,
+      notes: item.notes,
+    );
+  }
+
+  legacy_storage_location.StorageLocation? _toLegacyLocation(
+    StorageLocation location,
+  ) {
+    return switch (location) {
+      Fridge() => legacy_storage_location.StorageLocation.fridge,
+      Freezer() => legacy_storage_location.StorageLocation.freezer,
+      Pantry() => legacy_storage_location.StorageLocation.pantry,
+      Bathroom() => legacy_storage_location.StorageLocation.bathroom,
+      BeautyProducts() => legacy_storage_location.StorageLocation.beautyProducts,
+      Other() => legacy_storage_location.StorageLocation.other,
+      _ => legacy_storage_location.StorageLocation.other,
+    };
+  }
+
   _DashboardStats _computeStats(
     List<FoodItem> items,
     ExpiryThresholds thresholds,
@@ -192,14 +286,14 @@ class HomeScreen extends ConsumerWidget {
     for (final item in items) {
       final status = _classifyItem(item, thresholds);
       switch (status) {
-        case ExpiryStatus.safe():
+        case Safe():
           safe++;
           break;
-        case ExpiryStatus.soon():
-        case ExpiryStatus.expiring():
+        case Soon():
+        case Expiring():
           expiringSoon++;
           break;
-        case ExpiryStatus.expired():
+        case Expired():
           expired++;
           break;
       }
@@ -215,10 +309,10 @@ class HomeScreen extends ConsumerWidget {
 
   ExpiryStatus _classifyItem(FoodItem item, ExpiryThresholds thresholds) {
     final days = item.daysLeft;
-    if (days < 0) return ExpiryStatus.expired();
-    if (days <= thresholds.expiringWithinDays) return ExpiryStatus.expiring();
-    if (days <= thresholds.soonWithinDays) return ExpiryStatus.soon();
-    return ExpiryStatus.safe();
+    if (days < 0) return const ExpiryStatus.expired();
+    if (days <= thresholds.expiringDays) return const ExpiryStatus.expiring();
+    if (days <= thresholds.soonDays) return const ExpiryStatus.soon();
+    return const ExpiryStatus.safe();
   }
 
   List<FoodItem> _getRecentlyAdded(List<FoodItem> items) {
@@ -233,7 +327,7 @@ class HomeScreen extends ConsumerWidget {
   ) {
     final expiring = items.where((item) {
       final status = _classifyItem(item, thresholds);
-      return status == ExpiryStatus.expiring() || status == ExpiryStatus.soon();
+      return status == const ExpiryStatus.expiring() || status == const ExpiryStatus.soon();
     }).toList();
     expiring.sort((a, b) => a.expiryDate.compareTo(b.expiryDate));
     return expiring.take(5).toList();
@@ -248,19 +342,6 @@ class HomeScreen extends ConsumerWidget {
     final sortedEntries = stats.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     return Map.fromEntries(sortedEntries.take(6));
-  }
-
-  Future<void> _markItemUsed(WidgetRef ref, String id) async {
-    final result = await ref.read(markFoodItemUsedUseCaseProvider)(id);
-    if (!result.isSuccess && ref.context.mounted) {
-      ScaffoldMessenger.of(ref.context).showSnackBar(
-        SnackBar(content: Text('Failed to mark item as used: ${result.failure?.message}')),
-      );
-    }
-  }
-
-  void _openItemDetail(BuildContext context, FoodItem item) {
-    ItemDetailScreen.open(context, item);
   }
 }
 
@@ -325,9 +406,11 @@ class _DashboardStats {
 class _SkyHeader extends ConsumerWidget {
   const _SkyHeader({
     required this.dailyMessage,
+    this.onOpenSettings,
   });
 
   final String dailyMessage;
+  final VoidCallback? onOpenSettings;
 
   static const _textShadow = [
     Shadow(color: Color(0x66000000), blurRadius: 12)
@@ -376,7 +459,7 @@ class _SkyHeader extends ConsumerWidget {
                 ),
                 IconButton(
                   tooltip: 'Settings',
-                  onPressed: () => context.go('/settings'),
+                  onPressed: onOpenSettings ?? () => context.go('/settings'),
                   style: IconButton.styleFrom(
                     backgroundColor: const Color.fromARGB(255, 0, 0, 0)
                         .withValues(alpha: 0.2),
@@ -433,11 +516,17 @@ class _HeroCard extends StatelessWidget {
           foregroundColor: AppColors.brandDeep,
           minimumSize: const Size(48, 48),
         ),
-        onPressed: () => ItemFormScreen.open(context),
+        onPressed: () => ItemFormScreen.open(context, _controllerForEmpty),
         child: const Text('Add first item'),
       ),
     );
   }
+
+  // The empty-state "Add first item" button is rendered inside a StatelessWidget
+  // that has no controller. Fall back to opening the form via the router's owned
+  // controller is not possible here; use a throwaway controller.
+  InventoryController get _controllerForEmpty =>
+      InventoryController(ItemStorage());
 
   Widget _content(BuildContext context, FoodItem next) {
     final theme = Theme.of(context);
@@ -832,21 +921,22 @@ class _MiniItemTile extends StatelessWidget {
 
   Color _statusColor(ExpiryStatus status, Brightness brightness) {
     return switch (status) {
-      ExpiryStatus.expired() => AppColors.expiring,
-      ExpiryStatus.expiring() => AppColors.expiring,
-      ExpiryStatus.soon() => AppColors.soon,
-      ExpiryStatus.safe() => AppColors.safe,
+      Expired() => AppColors.expiring,
+      Expiring() => AppColors.expiring,
+      Soon() => AppColors.soon,
+      Safe() => AppColors.safe,
     };
   }
 
   IconData _locationIcon(StorageLocation location) {
     return switch (location) {
-      StorageLocation.fridge() => Icons.kitchen_outlined,
-      StorageLocation.freezer() => Icons.ac_unit,
-      StorageLocation.pantry() => Icons.shelves,
-      StorageLocation.bathroom() => Icons.bathtub_outlined,
-      StorageLocation.beautyProducts() => Icons.spa_outlined,
-      StorageLocation.other() => Icons.inventory_2_outlined,
+      Fridge() => Icons.kitchen_outlined,
+      Freezer() => Icons.ac_unit,
+      Pantry() => Icons.shelves,
+      Bathroom() => Icons.bathtub_outlined,
+      BeautyProducts() => Icons.spa_outlined,
+      Other() => Icons.inventory_2_outlined,
+      _ => Icons.inventory_2_outlined,
     };
   }
 }
@@ -940,7 +1030,7 @@ class _CategoryBreakdown extends StatelessWidget {
                 ],
               )
           );
-        }),
+          }),
         ],
       ),
     );

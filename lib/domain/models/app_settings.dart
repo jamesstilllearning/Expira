@@ -1,7 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:json_annotation/json_annotation.dart';
-
-import 'expiry_status.dart';
 
 part 'app_settings.freezed.dart';
 part 'app_settings.g.dart';

@@ -1,5 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:json_annotation/json_annotation.dart';
 
 import 'storage_location.dart';
 import 'expiry_status.dart';
@@ -84,10 +83,10 @@ sealed class FoodItem with _$FoodItem {
   /// Returns the expiry status based on days left and thresholds.
   ExpiryStatus get status {
     final days = daysLeft;
-    if (days < 0) return ExpiryStatus.expired();
-    if (days == 0) return ExpiryStatus.expiring();
-    if (days <= 2) return ExpiryStatus.soon();
-    return ExpiryStatus.safe();
+    if (days < 0) return const ExpiryStatus.expired();
+    if (days == 0) return const ExpiryStatus.expiring();
+    if (days <= 2) return const ExpiryStatus.soon();
+    return const ExpiryStatus.safe();
   }
 
   /// Returns true if the item is expired.

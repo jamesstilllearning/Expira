@@ -29,7 +29,7 @@ void main() {
         quantity: 2,
       );
 
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
 
       // Verify item was saved
       final items = await db.loadItems();
@@ -39,10 +39,10 @@ void main() {
       // Verify outbox entry was created
       final outboxEntries = await _getOutboxEntries(db);
       expect(outboxEntries.length, 1);
-      expect(outboxEntries.first.operation, OutboxOperation.create());
-      expect(outboxEntries.first.entityType, OutboxEntityType.item());
+      expect(outboxEntries.first.operation, const OutboxOperation.create());
+      expect(outboxEntries.first.entityType, const OutboxEntityType.item());
       expect(outboxEntries.first.entityId, 'test-1');
-      expect(outboxEntries.first.status, OutboxStatus.pending());
+      expect(outboxEntries.first.status, const OutboxStatus.pending());
       expect(outboxEntries.first.expectedVersion, 1);
     });
 
@@ -57,7 +57,7 @@ void main() {
       );
 
       // Create initial item
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
 
       // Update the item
       final updatedItem = FoodItem(
@@ -67,7 +67,7 @@ void main() {
         expiryDate: DateTime(2030, 2, 10),
         quantity: 3,
       );
-      await db.upsertItemWithOutbox(item: updatedItem, operation: OutboxOperation.update());
+      await db.upsertItemWithOutbox(item: updatedItem, operation: const OutboxOperation.update());
 
       // Verify item was updated
       final items = await db.loadItems();
@@ -78,8 +78,8 @@ void main() {
       // Verify two outbox entries (create + update)
       final outboxEntries = await _getOutboxEntries(db);
       expect(outboxEntries.length, 2);
-      expect(outboxEntries[0].operation, OutboxOperation.create());
-      expect(outboxEntries[1].operation, OutboxOperation.update());
+      expect(outboxEntries[0].operation, const OutboxOperation.create());
+      expect(outboxEntries[1].operation, const OutboxOperation.update());
       expect(outboxEntries[1].expectedVersion, 2);
     });
 
@@ -93,7 +93,7 @@ void main() {
         quantity: 2,
       );
 
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
       await db.softDeleteItemWithOutbox('test-3');
 
       // Verify item is soft deleted (deleted_at set in database)
@@ -105,8 +105,8 @@ void main() {
       // Verify outbox entry for delete
       final outboxEntries = await _getOutboxEntries(db);
       expect(outboxEntries.length, 2);
-      expect(outboxEntries[1].operation, OutboxOperation.delete());
-      expect(outboxEntries[1].entityType, OutboxEntityType.item());
+      expect(outboxEntries[1].operation, const OutboxOperation.delete());
+      expect(outboxEntries[1].entityType, const OutboxEntityType.item());
       expect(outboxEntries[1].entityId, 'test-3');
       expect(outboxEntries[1].expectedVersion, 2);
     });
@@ -128,7 +128,7 @@ void main() {
         wasExpiringAtUse: true,
       );
 
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
       await db.recordUseWithOutbox(itemId: 'test-4', remainingItem: null, record: record);
 
       // Verify item is soft deleted (deleted_at set in database)
@@ -145,10 +145,10 @@ void main() {
       // Verify outbox entries: create item + delete item + create consumption record
       final outboxEntries = await _getOutboxEntries(db);
       expect(outboxEntries.length, 3);
-      expect(outboxEntries[0].operation, OutboxOperation.create());
-      expect(outboxEntries[1].operation, OutboxOperation.delete());
-      expect(outboxEntries[2].operation, OutboxOperation.markUsed());
-      expect(outboxEntries[2].entityType, OutboxEntityType.consumption());
+      expect(outboxEntries[0].operation, const OutboxOperation.create());
+      expect(outboxEntries[1].operation, const OutboxOperation.delete());
+      expect(outboxEntries[2].operation, const OutboxOperation.markUsed());
+      expect(outboxEntries[2].entityType, const OutboxEntityType.consumption());
     });
 
     test('recordUseWithOutbox partially consumes item', () async {
@@ -168,7 +168,7 @@ void main() {
         wasExpiringAtUse: true,
       );
 
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
 
       // Partially consume (quantity 3 -> 2)
       final remainingItem = FoodItem(
@@ -192,10 +192,10 @@ void main() {
       // Verify outbox entries: create item + update item + create consumption record
       final outboxEntries = await _getOutboxEntries(db);
       expect(outboxEntries.length, 3);
-      expect(outboxEntries[0].operation, OutboxOperation.create());
-      expect(outboxEntries[1].operation, OutboxOperation.update());
+      expect(outboxEntries[0].operation, const OutboxOperation.create());
+      expect(outboxEntries[1].operation, const OutboxOperation.update());
       expect(outboxEntries[1].expectedVersion, 2);
-      expect(outboxEntries[2].operation, OutboxOperation.markUsed());
+      expect(outboxEntries[2].operation, const OutboxOperation.markUsed());
     });
 
     test('atomic transaction: outbox entries rollback on failure', () async {
@@ -208,7 +208,7 @@ void main() {
         quantity: 1,
       );
 
-      await db.upsertItemWithOutbox(item: item, operation: OutboxOperation.create());
+      await db.upsertItemWithOutbox(item: item, operation: const OutboxOperation.create());
 
       // Verify initial state
       var outboxEntries = await _getOutboxEntries(db);

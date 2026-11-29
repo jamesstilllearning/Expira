@@ -27,7 +27,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: CelebrationOverlay(
         consumptions: events.stream,
-        settings: settings,
+        settings: settings.settings,
         child: const Text('home'),
       ),
     ));
@@ -49,7 +49,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: CelebrationOverlay(
         consumptions: events.stream,
-        settings: settings,
+        settings: settings.settings,
         child: const Text('home'),
       ),
     ));

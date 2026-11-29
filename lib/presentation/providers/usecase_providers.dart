@@ -1,8 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:expira/domain/repositories/consumption_repository.dart';
-import 'package:expira/domain/repositories/inventory_repository.dart';
-import 'package:expira/domain/repositories/settings_repository.dart';
 import 'package:expira/domain/usecases/consumption_usecases.dart';
 import 'package:expira/domain/usecases/inventory_usecases.dart';
 import 'package:expira/domain/usecases/settings_usecases.dart';

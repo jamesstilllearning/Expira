@@ -17,7 +17,7 @@ _$UserProfileImpl _$$UserProfileImplFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['createdAt'] as String),
       settings: json['settings'] == null
           ? const UserSettings()
-          : _userSettingsFromJson(json['settings'] as Map<String, dynamic>),
+          : UserSettings.fromJson(json['settings'] as Map<String, dynamic>),
       householdIds: (json['householdIds'] as List<dynamic>?)
               ?.map((e) => e as String)
               .toList() ??
@@ -37,7 +37,7 @@ Map<String, dynamic> _$$UserProfileImplToJson(_$UserProfileImpl instance) =>
       'displayName': instance.displayName,
       'photoURL': instance.photoURL,
       'createdAt': instance.createdAt?.toIso8601String(),
-      'settings': _userSettingsToJson(instance.settings),
+      'settings': instance.settings,
       'householdIds': instance.householdIds,
       'fcmToken': instance.fcmToken,
       'platform': instance.platform,

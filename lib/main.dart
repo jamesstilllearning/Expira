@@ -2,20 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'di/di.dart';
-import 'domain/models/app_settings.dart';
+import 'models/app_settings.dart';
 import 'presentation/routing/app_router_provider.dart';
 import 'services/expiry_reminder_service.dart';
 import 'services/notification_service.dart';
 import 'services/notification_storage.dart';
 import 'theme/app_theme.dart';
-import 'widgets/app_settings_scope.dart';
 import 'widgets/celebration_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize dependency injection
-  await configureDependencies();
+  configureDependencies();
 
   // Initialize services
   final notifications = NotificationService();

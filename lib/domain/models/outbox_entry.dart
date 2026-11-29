@@ -130,23 +130,23 @@ abstract class OutboxEntry with _$OutboxEntry {
   factory OutboxEntry.fromJson(Map<String, dynamic> json) => _$OutboxEntryFromJson(json);
 
   /// Returns true if this entry can be retried.
-  bool get canRetry => status == OutboxStatus.failed() && retryCount < 5;
+  bool get canRetry => status == const OutboxStatus.failed() && retryCount < 5;
 
   /// Creates a copy with updated status.
   OutboxEntry withStatus(OutboxStatus newStatus, {String? error}) {
     return copyWith(
       status: newStatus,
       lastError: error ?? lastError,
-      retryCount: newStatus == OutboxStatus.failed() ? retryCount + 1 : retryCount,
+      retryCount: newStatus == const OutboxStatus.failed() ? retryCount + 1 : retryCount,
     );
   }
 
   /// Creates a copy marked as processing.
-  OutboxEntry markProcessing() => withStatus(OutboxStatus.processing());
+  OutboxEntry markProcessing() => withStatus(const OutboxStatus.processing());
 
   /// Creates a copy marked as synced.
-  OutboxEntry markSynced() => withStatus(OutboxStatus.synced());
+  OutboxEntry markSynced() => withStatus(const OutboxStatus.synced());
 
   /// Creates a copy marked as failed with error.
-  OutboxEntry markFailed(String error) => withStatus(OutboxStatus.failed(), error: error);
+  OutboxEntry markFailed(String error) => withStatus(const OutboxStatus.failed(), error: error);
 }

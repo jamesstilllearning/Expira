@@ -1,5 +1,9 @@
 /// Date and time utilities for the application.
+library expira.utils.date_utils;
+
 import 'package:intl/intl.dart';
+
+import '../../data/daily_messages.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 /// Returns the start of the day (00:00:00) for the given date in UTC.
@@ -126,4 +130,19 @@ DateTime? parseIsoDate(String? value) {
 /// Format a date as ISO string (yyyy-MM-dd).
 String formatIsoDate(DateTime date) {
   return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+}
+
+/// Returns the daily inspirational message for the given [date], cycling
+/// through the available messages by day-of-year.
+String dailyMessageFor(DateTime date) {
+  final dayOfYear = date.difference(DateTime.utc(date.year, 1, 1)).inDays;
+  return dailyInspirationMessages[dayOfYear % dailyInspirationMessages.length];
+}
+
+/// Describes how many days are left until expiry (negative = already expired).
+String describeDaysLeft(int days) {
+  if (days < 0) return 'Expired ${days.abs()} day${days.abs() == 1 ? '' : 's'} ago';
+  if (days == 0) return 'Expires today';
+  if (days == 1) return 'Expires tomorrow';
+  return '$days days left';
 }

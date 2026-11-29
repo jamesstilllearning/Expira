@@ -1,17 +1,17 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../core/constants/app_constants.dart';
-import '../core/utils/date_utils.dart' as app_date_utils;
+import '../core/errors/failure.dart';
 import '../domain/models/app_settings.dart';
-import '../domain/models/reminder_schedule.dart';
+import '../domain/models/food_item.dart';
+import '../domain/models/storage_location.dart';
+import '../models/food_item.dart' as legacy_food_item;
+import '../models/storage_location.dart' as legacy_storage_location;
 import '../presentation/providers/state_providers.dart';
 import '../presentation/providers/usecase_providers.dart';
 import '../services/backup_service.dart';
@@ -104,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
       }
 
       final replaceAllUseCase = ref.read(replaceAllFoodItemsUseCaseProvider);
-      final result = await replaceAllUseCase(backup.items);
+      final result = await replaceAllUseCase(_toDomainItems(backup.items));
       if (!context.mounted) return;
 
       if (result.isSuccess) {
@@ -112,8 +112,13 @@ class SettingsScreen extends ConsumerWidget {
           const SnackBar(content: PopIn(child: Text('Backup restored.'))),
         );
       } else {
+        final failure = result is FailureResult ? result.failure : null;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: PopIn(child: Text('Failed to restore: ${result.failure?.message}'))),
+          SnackBar(
+            content: PopIn(
+              child: Text('Failed to restore: ${failure?.userMessage ?? 'Unknown error'}'),
+            ),
+          ),
         );
       }
     } on FormatException catch (error) {
@@ -143,9 +148,11 @@ class SettingsScreen extends ConsumerWidget {
       }
     }
     final settingsAsync = ref.read(appSettingsFutureProvider);
-    final currentSettings = (await settingsAsync).getOrElse(() => const AppSettings());
+    final currentSettings = settingsAsync.valueOrNull?.getOrElse(const AppSettings()) ?? const AppSettings();
     final saveUseCase = ref.read(saveAppSettingsUseCaseProvider);
-    await saveUseCase(currentSettings.copyWith(remindersEnabled: enabled));
+    await saveUseCase(currentSettings.copyWith(
+      householdSettings: currentSettings.householdSettings.copyWith(remindersEnabled: enabled),
+    ));
   }
 
   @override
@@ -161,7 +168,7 @@ class SettingsScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(appSettingsStreamProvider),
         ),
         data: (result) {
-          final s = result.getOrElse(() => const AppSettings());
+          final s = result.getOrElse(const AppSettings());
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
@@ -182,7 +189,9 @@ class SettingsScreen extends ConsumerWidget {
                     title: 'Auto flashlight',
                     subtitle: 'Turn on the flashlight when scanning in the dark',
                     value: s.autoFlashlight,
-                    onChanged: (v) => _updateSettings(ref, s.copyWith(autoFlashlight: v)),
+                    onChanged: (v) => _updateSettings(ref, s.copyWith(
+                      userSettings: s.userSettings.copyWith(autoFlashlight: v),
+                    )),
                   ),
                 _SettingTile(
                   icon: Icons.celebration_outlined,
@@ -190,17 +199,23 @@ class SettingsScreen extends ConsumerWidget {
                   title: 'Celebration effects',
                   subtitle: 'Celebrate when you use an item before it expires',
                   value: s.celebrationEffects,
-                  onChanged: (v) => _updateSettings(ref, s.copyWith(celebrationEffects: v)),
+                  onChanged: (v) => _updateSettings(ref, s.copyWith(
+                    userSettings: s.userSettings.copyWith(celebrationEffects: v),
+                  )),
                 ),
                 _SettingTile(
                   icon: Icons.tune,
                   color: AppColors.expiring,
                   title: 'Strict thresholds',
-                  subtitle: s.strictThresholds
+                  subtitle: s.thresholds == ExpiryThresholds.strict
                       ? 'Warn 2 days before expiry'
                       : 'Warn only 1 day before expiry',
-                  value: s.strictThresholds,
-                  onChanged: (v) => _updateSettings(ref, s.copyWith(strictThresholds: v)),
+                  value: s.thresholds == ExpiryThresholds.strict,
+                  onChanged: (v) => _updateSettings(ref, s.copyWith(
+                    householdSettings: s.householdSettings.copyWith(
+                      thresholds: v ? ExpiryThresholds.strict : ExpiryThresholds.relaxed,
+                    ),
+                  )),
                 ),
               ]),
               const SizedBox(height: AppSpacing.xl),
@@ -224,8 +239,12 @@ class SettingsScreen extends ConsumerWidget {
                 if (!kIsWeb && s.remindersEnabled)
                   _ReminderScheduleTile(
                     settings: s,
-                    onChanged: (schedule, hour) =>
-                        _updateSettings(ref, s.copyWith(reminderSchedule: schedule, reminderHour: hour)),
+                    onChanged: (schedule, hour) => _updateSettings(ref, s.copyWith(
+                      householdSettings: s.householdSettings.copyWith(
+                        reminderSchedule: schedule,
+                        reminderHour: hour,
+                      ),
+                    )),
                   ),
               ]),
               const SizedBox(height: AppSpacing.xl),
@@ -237,7 +256,9 @@ class SettingsScreen extends ConsumerWidget {
                   title: 'Dark mode',
                   subtitle: 'Use the dark theme across the app',
                   value: s.darkMode,
-                  onChanged: (v) => _updateSettings(ref, s.copyWith(darkMode: v)),
+                  onChanged: (v) => _updateSettings(ref, s.copyWith(
+                    userSettings: s.userSettings.copyWith(darkMode: v),
+                  )),
                 ),
               ]),
               const SizedBox(height: AppSpacing.xl),
@@ -282,6 +303,31 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _updateSettings(WidgetRef ref, AppSettings settings) async {
     final saveUseCase = ref.read(saveAppSettingsUseCaseProvider);
     await saveUseCase(settings);
+  }
+
+  List<FoodItem> _toDomainItems(List<legacy_food_item.FoodItem> items) {
+    return items.map(_toDomainItem).toList();
+  }
+
+  FoodItem _toDomainItem(legacy_food_item.FoodItem item) {
+    return FoodItem(
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      expiryDate: item.expiryDate,
+      quantity: item.quantity,
+      barcode: item.barcode ?? '',
+      location: _toDomainLocation(item.location),
+      productId: item.productId ?? '',
+      brand: item.brand ?? '',
+      purchaseDate: item.purchaseDate,
+      imageUrl: item.imageUrl ?? '',
+      notes: item.notes ?? '',
+    );
+  }
+
+  StorageLocation _toDomainLocation(legacy_storage_location.StorageLocation? location) {
+    return StorageLocation.fromKey(location?.name ?? 'other');
   }
 }
 

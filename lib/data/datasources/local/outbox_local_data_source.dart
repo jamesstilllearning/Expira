@@ -21,7 +21,7 @@ class OutboxLocalDataSource {
   final Database? _rawDatabase;
 
   Future<Database> get _db async {
-    if (_rawDatabase != null) return _rawDatabase!;
+    if (_rawDatabase != null) return _rawDatabase;
     return _database!.database;
   }
 
@@ -64,7 +64,7 @@ class OutboxLocalDataSource {
       );
 
       // Return the entries with updated status
-      final entries = rows.map((r) => _entryFromRow(r).copyWith(status: OutboxStatus.processing())).toList();
+      final entries = rows.map((r) => _entryFromRow(r).copyWith(status: const OutboxStatus.processing())).toList();
       return Result.success(entries);
     } catch (e, stackTrace) {
       return Result.failure(

@@ -33,8 +33,6 @@ mixin _$Household {
   DateTime? get createdAt => throw _privateConstructorUsedError;
 
   /// Household settings
-  @JsonKey(
-      fromJson: _householdSettingsFromJson, toJson: _householdSettingsToJson)
   HouseholdSettings get settings => throw _privateConstructorUsedError;
 
   /// Number of admins (for security rules)
@@ -63,9 +61,6 @@ abstract class $HouseholdCopyWith<$Res> {
       String name,
       String createdBy,
       DateTime? createdAt,
-      @JsonKey(
-          fromJson: _householdSettingsFromJson,
-          toJson: _householdSettingsToJson)
       HouseholdSettings settings,
       int adminCount,
       String serverId});
@@ -140,9 +135,6 @@ abstract class _$$HouseholdImplCopyWith<$Res>
       String name,
       String createdBy,
       DateTime? createdAt,
-      @JsonKey(
-          fromJson: _householdSettingsFromJson,
-          toJson: _householdSettingsToJson)
       HouseholdSettings settings,
       int adminCount,
       String serverId});
@@ -210,9 +202,6 @@ class _$HouseholdImpl extends _Household {
       this.name = '',
       this.createdBy = '',
       this.createdAt,
-      @JsonKey(
-          fromJson: _householdSettingsFromJson,
-          toJson: _householdSettingsToJson)
       this.settings = const HouseholdSettings(),
       this.adminCount = 1,
       this.serverId = ''})
@@ -242,8 +231,7 @@ class _$HouseholdImpl extends _Household {
 
   /// Household settings
   @override
-  @JsonKey(
-      fromJson: _householdSettingsFromJson, toJson: _householdSettingsToJson)
+  @JsonKey()
   final HouseholdSettings settings;
 
   /// Number of admins (for security rules)
@@ -307,9 +295,6 @@ abstract class _Household extends Household {
       final String name,
       final String createdBy,
       final DateTime? createdAt,
-      @JsonKey(
-          fromJson: _householdSettingsFromJson,
-          toJson: _householdSettingsToJson)
       final HouseholdSettings settings,
       final int adminCount,
       final String serverId}) = _$HouseholdImpl;
@@ -336,8 +321,6 @@ abstract class _Household extends Household {
 
   /// Household settings
   @override
-  @JsonKey(
-      fromJson: _householdSettingsFromJson, toJson: _householdSettingsToJson)
   HouseholdSettings get settings;
 
   /// Number of admins (for security rules)

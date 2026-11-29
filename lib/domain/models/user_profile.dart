@@ -1,5 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:json_annotation/json_annotation.dart';
 
 import 'app_settings.dart';
 
@@ -28,10 +27,6 @@ abstract class UserProfile with _$UserProfile {
     DateTime? createdAt,
 
     /// User settings
-    @JsonKey(
-      fromJson: _userSettingsFromJson,
-      toJson: _userSettingsToJson,
-    )
     @Default(UserSettings()) UserSettings settings,
 
     /// List of household IDs this user belongs to
@@ -63,8 +58,3 @@ abstract class UserProfile with _$UserProfile {
   /// Returns true if the user has completed onboarding.
   bool get hasCompletedOnboarding => displayName.isNotEmpty;
 }
-
-UserSettings _userSettingsFromJson(Map<String, dynamic> json) =>
-    UserSettings.fromJson(json);
-
-Map<String, dynamic> _userSettingsToJson(UserSettings value) => value.toJson();

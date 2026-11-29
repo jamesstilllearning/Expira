@@ -36,7 +36,6 @@ mixin _$UserProfile {
   DateTime? get createdAt => throw _privateConstructorUsedError;
 
   /// User settings
-  @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
   UserSettings get settings => throw _privateConstructorUsedError;
 
   /// List of household IDs this user belongs to
@@ -76,7 +75,6 @@ abstract class $UserProfileCopyWith<$Res> {
       String displayName,
       String photoURL,
       DateTime? createdAt,
-      @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
       UserSettings settings,
       List<String> householdIds,
       String fcmToken,
@@ -175,7 +173,6 @@ abstract class _$$UserProfileImplCopyWith<$Res>
       String displayName,
       String photoURL,
       DateTime? createdAt,
-      @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
       UserSettings settings,
       List<String> householdIds,
       String fcmToken,
@@ -267,7 +264,6 @@ class _$UserProfileImpl extends _UserProfile {
       this.displayName = '',
       this.photoURL = '',
       this.createdAt,
-      @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
       this.settings = const UserSettings(),
       final List<String> householdIds = const [],
       this.fcmToken = '',
@@ -306,7 +302,7 @@ class _$UserProfileImpl extends _UserProfile {
 
   /// User settings
   @override
-  @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
+  @JsonKey()
   final UserSettings settings;
 
   /// List of household IDs this user belongs to
@@ -411,7 +407,6 @@ abstract class _UserProfile extends UserProfile {
       final String displayName,
       final String photoURL,
       final DateTime? createdAt,
-      @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
       final UserSettings settings,
       final List<String> householdIds,
       final String fcmToken,
@@ -445,7 +440,6 @@ abstract class _UserProfile extends UserProfile {
 
   /// User settings
   @override
-  @JsonKey(fromJson: _userSettingsFromJson, toJson: _userSettingsToJson)
   UserSettings get settings;
 
   /// List of household IDs this user belongs to

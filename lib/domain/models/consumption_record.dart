@@ -1,7 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:json_annotation/json_annotation.dart';
-
-import 'storage_location.dart';
 
 part 'consumption_record.freezed.dart';
 part 'consumption_record.g.dart';

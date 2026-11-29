@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'consumption_record.dart';
+import 'package:expira/domain/models/consumption_record.dart';
 
 /// Summary statistics derived from consumption records.
 @immutable

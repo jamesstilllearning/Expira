@@ -2,43 +2,58 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/constants/app_constants.dart';
-import '../core/utils/date_utils.dart' as app_date_utils;
+import '../core/errors/failure.dart';
+import '../controllers/inventory_controller.dart';
 import '../domain/models/expiry_status.dart';
-import '../domain/models/food_item.dart'
-    hide ExpiryStatus;
+import '../domain/models/food_item.dart';
 import '../domain/models/location_groups.dart';
-import '../presentation/providers/state_providers.dart'
-    hide ExpiryStatus;
+import '../domain/models/storage_location.dart';
+import '../presentation/providers/state_providers.dart';
 import '../presentation/providers/usecase_providers.dart';
+import '../services/item_storage.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_loading_indicator.dart';
-import '../widgets/empty_state.dart'
-    hide EmptyState;
 import '../widgets/item_card.dart';
-import '../widgets/pop_in.dart';
-import '../widgets/section_header.dart';
 import 'barcode_scanner_screen.dart';
 import 'item_form_screen.dart';
 import 'product_review_screen.dart';
+import '../models/food_item.dart' as legacy_food_item;
+import '../models/storage_location.dart' as legacy_storage_location;
 import '../services/product_lookup_service.dart';
 
 enum _SortMode { expiry, name, category }
 
 /// Inventory screen using Riverpod for state management and go_router for navigation.
 class InventoryScreen extends ConsumerStatefulWidget {
-  const InventoryScreen({super.key});
+  const InventoryScreen({super.key, this.controller});
+
+  final InventoryController? controller;
 
   @override
   ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
 }
 
 class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+  late final InventoryController _controller;
   String _query = '';
   ExpiryStatus? _statusFilter;
   _SortMode _sort = _SortMode.expiry;
   bool _groupByLocation = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.controller ?? InventoryController(ItemStorage());
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller == null) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
 
   List<FoodItem> _visibleItems(List<FoodItem> items) {
     final query = _query.trim().toLowerCase();
@@ -75,19 +90,28 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
     if (matches.isNotEmpty) {
       if (context.mounted) {
-        ItemFormScreen.open(context, item: matches.first);
+        ItemFormScreen.open(
+          context,
+          _controller,
+          item: _toLegacyItem(matches.first),
+        );
       }
     } else {
       // Show product review screen first
       if (context.mounted) {
         await ProductReviewScreen.open(
           context,
+          controller: _controller,
           barcode: barcode,
           product: product,
           onEdit: () {
             // User wants to edit before saving - open form with pre-filled data
-            ItemFormScreen.open(context,
-                initialBarcode: barcode, initialProduct: product);
+            ItemFormScreen.open(
+              context,
+              _controller,
+              initialBarcode: barcode,
+              initialProduct: product,
+            );
           },
         );
       }
@@ -127,9 +151,13 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
         ),
         onDismissed: (_) => _deleteItem(item.id),
         child: ItemCard(
-          item: item,
-          status: item.status,
-          onTap: () => ItemFormScreen.open(context, item: item),
+          item: _toLegacyItem(item),
+          status: _toLegacyStatus(item.status),
+          onTap: () => ItemFormScreen.open(
+            context,
+            _controller,
+            item: _toLegacyItem(item),
+          ),
           onMarkUsed: () => _markItemUsed(item.id),
         ),
       ),
@@ -162,7 +190,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return ListView(
       padding: padding,
       children: [
-        for (final group in groupByLocation(items))
+        for (final group in LocationGroup.groupByLocation(items))
           _LocationSection(
             group: group,
             itemBuilder: (item) => _itemCard(context, item),
@@ -172,19 +200,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   }
 
   Future<void> _markItemUsed(String id) async {
-    final result = await ref.read(markFoodItemUsedUseCaseProvider)(id);
-    if (!result.isSuccess && mounted) {
+    final result = await ref.read(markFoodItemUsedUseCaseProvider)(id, usedBy: '');
+    if (result is FailureResult<void> && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to mark item as used: ${result.failure?.message}')),
+        SnackBar(content: Text('Failed to mark item as used: ${result.failure.userMessage}')),
       );
     }
   }
 
   Future<void> _deleteItem(String id) async {
     final result = await ref.read(deleteFoodItemUseCaseProvider)(id);
-    if (!result.isSuccess && mounted) {
+    if (result is FailureResult<void> && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to delete item: ${result.failure?.message}')),
+        SnackBar(content: Text('Failed to delete item: ${result.failure.userMessage}')),
       );
     }
   }
@@ -221,7 +249,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => ItemFormScreen.open(context),
+        onPressed: () => ItemFormScreen.open(context, _controller),
         icon: const Icon(Icons.add),
         label: const Text('Add item'),
       ),
@@ -317,10 +345,50 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   Color _statusColor(ExpiryStatus status, Brightness brightness) {
     return switch (status) {
-      ExpiryStatus.expired() => AppColors.expiring,
-      ExpiryStatus.expiring() => AppColors.expiring,
-      ExpiryStatus.soon() => AppColors.soon,
-      ExpiryStatus.safe() => AppColors.safe,
+      Expired() => AppColors.expiring,
+      Expiring() => AppColors.expiring,
+      Soon() => AppColors.soon,
+      Safe() => AppColors.safe,
+    };
+  }
+
+  legacy_food_item.FoodItem _toLegacyItem(FoodItem item) {
+    return legacy_food_item.FoodItem(
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      expiryDate: item.expiryDate,
+      quantity: item.quantity,
+      barcode: item.barcode,
+      location: _toLegacyLocation(item.location),
+      productId: item.productId,
+      brand: item.brand,
+      purchaseDate: item.purchaseDate,
+      imageUrl: item.imageUrl,
+      notes: item.notes,
+    );
+  }
+
+  legacy_food_item.ExpiryStatus _toLegacyStatus(ExpiryStatus status) {
+    return switch (status) {
+      Expired() => legacy_food_item.ExpiryStatus.expired,
+      Expiring() => legacy_food_item.ExpiryStatus.expiring,
+      Soon() => legacy_food_item.ExpiryStatus.soon,
+      Safe() => legacy_food_item.ExpiryStatus.safe,
+    };
+  }
+
+  legacy_storage_location.StorageLocation? _toLegacyLocation(
+    StorageLocation location,
+  ) {
+    return switch (location) {
+      Fridge() => legacy_storage_location.StorageLocation.fridge,
+      Freezer() => legacy_storage_location.StorageLocation.freezer,
+      Pantry() => legacy_storage_location.StorageLocation.pantry,
+      Bathroom() => legacy_storage_location.StorageLocation.bathroom,
+      BeautyProducts() => legacy_storage_location.StorageLocation.beautyProducts,
+      Other() => legacy_storage_location.StorageLocation.other,
+      _ => legacy_storage_location.StorageLocation.other,
     };
   }
 }
@@ -621,6 +689,18 @@ class _LocationSection extends StatelessWidget {
   final LocationGroup group;
   final Widget Function(FoodItem item) itemBuilder;
 
+  IconData _locationIcon(StorageLocation location) {
+    return switch (location) {
+      Fridge() => Icons.kitchen_outlined,
+      Freezer() => Icons.ac_unit,
+      Pantry() => Icons.shelves,
+      Bathroom() => Icons.bathtub_outlined,
+      BeautyProducts() => Icons.spa_outlined,
+      Other() => Icons.inventory_2_outlined,
+      _ => Icons.help_outline,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -644,7 +724,7 @@ class _LocationSection extends StatelessWidget {
             leading: CircleAvatar(
               backgroundColor: AppColors.brand.withValues(alpha: 0.12),
               child:
-                  Icon(group.location.icon, color: AppColors.brand, size: 20),
+                  Icon(_locationIcon(group.location), color: AppColors.brand, size: 20),
             ),
             title: Text(group.title, style: theme.textTheme.titleMedium),
             subtitle: Text(

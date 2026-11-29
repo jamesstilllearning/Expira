@@ -1,5 +1,4 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:json_annotation/json_annotation.dart';
 
 import 'app_settings.dart';
 
@@ -25,10 +24,6 @@ abstract class Household with _$Household {
     DateTime? createdAt,
 
     /// Household settings
-    @JsonKey(
-      fromJson: _householdSettingsFromJson,
-      toJson: _householdSettingsToJson,
-    )
     @Default(HouseholdSettings()) HouseholdSettings settings,
 
     /// Number of admins (for security rules)
@@ -173,9 +168,3 @@ abstract class InvitationStatus with _$InvitationStatus {
 
   factory InvitationStatus.fromJson(Map<String, dynamic> json) => _$InvitationStatusFromJson(json);
 }
-
-// JSON converters for nested classes
-HouseholdSettings _householdSettingsFromJson(Map<String, dynamic> json) =>
-    HouseholdSettings.fromJson(json);
-
-Map<String, dynamic> _householdSettingsToJson(HouseholdSettings value) => value.toJson();

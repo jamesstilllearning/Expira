@@ -1,5 +1,6 @@
 import 'package:expira/controllers/inventory_controller.dart';
-import 'package:expira/models/consumption_record.dart';
+import 'package:expira/domain/models/consumption_record.dart';
+import 'package:expira/models/consumption_record.dart' as legacy_consumption_record;
 import 'package:expira/models/food_item.dart';
 import 'package:expira/models/impact_stats.dart';
 import 'package:expira/services/consumption_storage.dart';
@@ -113,7 +114,7 @@ void main() {
     test('unknown id records nothing and emits no event', () async {
       final controller =
           InventoryController(ItemStorage(), ConsumptionStorage());
-      final events = <ConsumptionRecord>[];
+      final events = <legacy_consumption_record.ConsumptionRecord>[];
       final sub = controller.consumptions.listen(events.add);
 
       final record = await controller.markUsed('missing');

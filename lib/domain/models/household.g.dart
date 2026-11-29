@@ -16,7 +16,7 @@ _$HouseholdImpl _$$HouseholdImplFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['createdAt'] as String),
       settings: json['settings'] == null
           ? const HouseholdSettings()
-          : _householdSettingsFromJson(
+          : HouseholdSettings.fromJson(
               json['settings'] as Map<String, dynamic>),
       adminCount: (json['adminCount'] as num?)?.toInt() ?? 1,
       serverId: json['serverId'] as String? ?? '',
@@ -28,7 +28,7 @@ Map<String, dynamic> _$$HouseholdImplToJson(_$HouseholdImpl instance) =>
       'name': instance.name,
       'createdBy': instance.createdBy,
       'createdAt': instance.createdAt?.toIso8601String(),
-      'settings': _householdSettingsToJson(instance.settings),
+      'settings': instance.settings,
       'adminCount': instance.adminCount,
       'serverId': instance.serverId,
     };

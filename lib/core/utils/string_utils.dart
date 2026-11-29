@@ -1,4 +1,5 @@
 /// String utilities for the application.
+library expira.utils.string_utils;
 
 /// Capitalizes the first letter of a string.
 String capitalize(String value) {
